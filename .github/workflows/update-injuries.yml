@@ -1,0 +1,41 @@
+name: Update injuries
+
+# Pre-game: every afternoon/evening (15:00-01:59 UTC, which covers weekend matinees
+# and 7pm ET slates) a quick check with no network calls looks at today's saved
+# first tip-off time and pulls the injury report in the 100 min before it.
+# Can also be run by hand at any time.
+on:
+  schedule:
+    - cron: "4,19,34,49 15-23,0,1 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hub-data
+  cancel-in-progress: false
+
+jobs:
+  injuries:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Is the pre-game update due?
+        id: check
+        if: github.event_name == 'schedule'
+        run: python3 scripts/auto.py pregame
+      - name: Pull the ESPN injury report
+        if: github.event_name != 'schedule' || steps.check.outputs.due == 'true'
+        run: |
+          python3 scripts/update_injuries.py
+          python3 scripts/auto.py injuries --mark "${{ github.event_name == 'schedule' && 'pregame' || 'manual' }}"
+      - name: Commit if changed
+        run: |
+          git config user.name "euroleague-hub-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -m "Injury update $(date -u +'%Y-%m-%d %H:%M UTC')"
+          for i in 1 2 3; do git pull --rebase -q && git push && exit 0; sleep 5; done
+          exit 1

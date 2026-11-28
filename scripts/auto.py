@@ -1,0 +1,152 @@
+"""
+Decides what the scheduled runs should update. Game days are US Eastern dates.
+
+    python scripts/auto.py morning   -> once a day: reads yesterday's and today's
+                                        ESPN scoreboards (2 small requests), saves
+                                        today's first tip-off, says whether stats
+                                        (last night's games) and injuries are due
+    python scripts/auto.py pregame   -> afternoon/evening checks: is the first
+                                        tip-off close? (no network call)
+    python scripts/auto.py <injuries|stats> --mark <slot>
+
+Inside GitHub Actions the decisions are written to $GITHUB_OUTPUT.
+"""
+import json
+import os
+import sys
+import urllib.request
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+API = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+STATE = os.path.join(ROOT, "data", "auto_state.json")
+ET = ZoneInfo("America/New_York")
+
+# GitHub runs scheduled checks late and sometimes only ~hourly, so the window is
+# wide: any check in the 100 min before the first tip-off pulls the report, and a
+# later check pulls it again if the last pull is 30+ min old.
+PREGAME_FROM = timedelta(minutes=100)
+PREGAME_REFRESH = timedelta(minutes=30)
+
+
+def now():
+    o = os.environ.get("AUTO_NOW")
+    if o:
+        return datetime.strptime(o, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    return datetime.now(timezone.utc)
+
+
+def load_state():
+    if os.path.exists(STATE):
+        with open(STATE) as f:
+            return json.load(f)
+    return {}
+
+
+def save_state(st):
+    with open(STATE, "w") as f:
+        json.dump(st, f, indent=1, sort_keys=True)
+
+
+def slate(day):
+    """Games of one Eastern date: list of (utc tip-off, completed)."""
+    path = os.environ.get("AUTO_SCHEDULE")
+    if path:
+        with open(path) as f:
+            data = json.load(f).get(day.isoformat(), [])
+        return [(datetime.strptime(u, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc), c) for u, c in data]
+    url = f"{API}?dates={day:%Y%m%d}&limit=100"
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 nba-hub"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        d = json.loads(r.read().decode("utf-8"))
+    out = []
+    for e in d.get("events", []):
+        if (e.get("season") or {}).get("type") not in (2, 3):
+            continue
+        st = e["competitions"][0]["status"]["type"]
+        out.append((datetime.strptime(e["date"][:16], "%Y-%m-%dT%H:%M").replace(tzinfo=timezone.utc),
+                    bool(st.get("completed"))))
+    return out
+
+
+def emit(**kv):
+    print(" ".join(f"{k}={v}" for k, v in kv.items()))
+    out = os.environ.get("GITHUB_OUTPUT")
+    if out:
+        with open(out, "a") as f:
+            for k, v in kv.items():
+                f.write(f"{k}={str(v).lower() if isinstance(v, bool) else v}\n")
+
+
+def save_today(st, today, games):
+    tips = sorted(t for t, _ in games)
+    st["today"] = {"date": today.isoformat(), "games": len(tips),
+                   "firstTip": tips[0].strftime("%Y-%m-%dT%H:%M:%SZ") if tips else None}
+    save_state(st)
+    return st["today"]
+
+
+def main():
+    kind = sys.argv[1]
+    st = load_state()
+    t = now()
+    today = t.astimezone(ET).date()
+
+    if "--mark" in sys.argv:
+        slot = sys.argv[sys.argv.index("--mark") + 1]
+        if kind == "injuries" and slot in ("morning", "pregame"):
+            st.setdefault("injuries", {})[slot] = today.isoformat()
+            if slot == "pregame":
+                st["injuries"]["pregameAt"] = t.strftime("%Y-%m-%dT%H:%M:%SZ")
+        elif kind == "stats" and slot.startswith("day-"):
+            st.setdefault("stats", {})["day"] = slot[4:]
+        st.setdefault("lastRun", {})[kind] = t.strftime("%Y-%m-%dT%H:%M:%SZ")
+        save_state(st)
+        print(f"marked {kind} {slot}")
+        return
+
+    if kind == "morning":
+        yday = today - timedelta(days=1)
+        last = slate(yday)
+        tg = save_today(st, today, slate(today))
+        have = st.get("stats", {}).get("day")
+        if not last:
+            s_due, why = False, f"no games on {yday}"
+        elif have and have >= yday.isoformat():
+            s_due, why = False, f"{yday} already loaded"
+        elif not all(c for _, c in last):
+            s_due, why = True, f"{yday}: {sum(c for _, c in last)}/{len(last)} games final (loading what is done)"
+        else:
+            s_due, why = True, f"{len(last)} games on {yday}"
+        i_due = bool(tg["games"]) and st.get("injuries", {}).get("morning") != today.isoformat()
+        print(f"stats: {why} | injuries: {str(tg['games']) + ' games today, first at ' + tg['firstTip'] if tg['games'] else 'no games today'}")
+        emit(stats=s_due, day=f"day-{yday.isoformat()}", injuries=i_due)
+        return
+
+    if kind == "pregame":
+        tg = st.get("today")
+        if not tg or tg.get("date") != today.isoformat():
+            tg = save_today(st, today, slate(today))   # morning run missed
+        due, why = False, "no games today"
+        if tg.get("firstTip"):
+            first = datetime.strptime(tg["firstTip"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+            last = st.get("injuries", {}).get("pregameAt")
+            last = datetime.strptime(last, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc) if last else None
+            if t >= first:
+                why = f"first tip-off {first:%H:%M} UTC has passed"
+            elif t < first - PREGAME_FROM:
+                why = f"not yet (first tip-off {first:%H:%M} UTC)"
+            elif last and first - last < PREGAME_FROM + PREGAME_REFRESH and t - last < PREGAME_REFRESH:
+                why = f"pulled at {last:%H:%M} UTC, recent enough"
+            else:
+                due, why = True, f"first tip-off {first:%H:%M} UTC in {int((first - t).total_seconds() // 60)} min"
+        print(why)
+        emit(due=due)
+        return
+
+    sys.exit(f"unknown command {kind}")
+
+
+if __name__ == "__main__":
+    main()
