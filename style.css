@@ -313,3 +313,8 @@ h1 em{font-style:normal;color:var(--red)}
 .st-Day-To-Day{background:rgba(255,140,60,.15);color:#ff9a52}
 .st-Probable{background:var(--softbg);color:var(--soft)}
 .injr .rt b{font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em;font-weight:600}
+
+.inj-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.run-btn{background:var(--org);color:#fff;border:0;border-radius:999px;padding:7px 14px;font-weight:700;font-size:12px;cursor:pointer}
+.run-btn:hover{filter:brightness(1.1)}
+#injWait{max-width:320px;text-align:right}
