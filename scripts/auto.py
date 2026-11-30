@@ -141,8 +141,12 @@ def main():
                 why = f"pulled at {last:%H:%M} UTC, recent enough"
             else:
                 due, why = True, f"first tip-off {first:%H:%M} UTC in {int((first - t).total_seconds() // 60)} min"
-        print(why)
-        emit(due=due)
+        # safety net: if the morning run was skipped, load last night's games here
+        yday = (today - timedelta(days=1)).isoformat()
+        have = st.get("stats", {}).get("day")
+        s_due = not have or have < yday
+        print(why + (f" | stats behind (last {have}), catching up" if s_due else ""))
+        emit(due=due, stats=s_due, day=f"day-{yday}")
         return
 
     sys.exit(f"unknown command {kind}")
