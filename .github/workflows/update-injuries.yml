@@ -6,7 +6,7 @@ name: Update injuries
 # Can also be run by hand at any time.
 on:
   schedule:
-    - cron: "4,19,34,49 15-23,0,1 * * *"
+    - cron: "4 23 * * *"
   workflow_dispatch: {}
 
 permissions:

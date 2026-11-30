@@ -149,6 +149,36 @@ def main():
         emit(due=due, stats=s_due, day=f"day-{yday}")
         return
 
+    if kind == "tick":
+        # Called every 15 min by an outside scheduler (cron-job.org). Decides everything:
+        #  - morning (from 08:00 UTC): last night's stats, and injuries if there are games today
+        #  - before EVERY tip-off: an injury pull 5-40 min before each distinct tip time,
+        #    to catch game-time decisions (once per tip time)
+        last_tips = slate(today)
+        tips = sorted({k for k, done in last_tips if not done})
+        yday = today - timedelta(days=1)
+        have = st.get("stats", {}).get("day")
+        stats_due, inj_due, slot, why = False, False, "none", []
+        if t.hour >= 8:
+            if not have or have < yday.isoformat():
+                if slate(yday):
+                    stats_due = True; why.append(f"stats for {yday}")
+            if tips and st.get("injuries", {}).get("morning") != today.isoformat():
+                inj_due, slot = True, "morning"; why.append("morning injuries")
+        last = st.get("injuries", {}).get("pregameAt")
+        last = datetime.strptime(last, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc) if last else None
+        for k in tips:
+            if k - timedelta(minutes=40) <= t < k - timedelta(minutes=5):
+                if not last or last < k - timedelta(minutes=45):
+                    inj_due, slot = True, "pregame"; why.append(f"pre-game for {k:%H:%M} UTC tip")
+                else:
+                    why.append(f"{k:%H:%M} UTC tip already covered at {last:%H:%M}")
+                break
+        nxt = [k for k in tips if k > t]
+        print(" | ".join(why) or f"nothing due (next tip {nxt[0]:%H:%M} UTC)" if nxt or why else "nothing due")
+        emit(stats=stats_due, day=f"day-{yday.isoformat()}", injuries=inj_due, slot=slot)
+        return
+
     sys.exit(f"unknown command {kind}")
 
 
