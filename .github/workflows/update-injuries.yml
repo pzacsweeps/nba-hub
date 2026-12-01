@@ -4,9 +4,8 @@ name: Update injuries
 # and 7pm ET slates) a quick check with no network calls looks at today's saved
 # first tip-off time and pulls the injury report in the 100 min before it.
 # Can also be run by hand at any time.
+# Timed runs now come from tick.yml (started by cron-job.org); this stays for manual runs.
 on:
-  schedule:
-    - cron: "4 23 * * *"
   workflow_dispatch: {}
 
 permissions:
