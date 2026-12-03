@@ -95,11 +95,12 @@ def main():
 
     if "--mark" in sys.argv:
         slot = sys.argv[sys.argv.index("--mark") + 1]
-        if kind == "injuries" and slot in ("morning", "pregame"):
-            st.setdefault("injuries", {})[slot] = today.isoformat()
-            if slot == "pregame":
-                st["injuries"]["pregameAt"] = t.strftime("%Y-%m-%dT%H:%M:%SZ")
-        elif kind == "stats" and slot.startswith("day-"):
+        for sl in slot.split(","):            # one pull can cover two slots, e.g. "pregame,evening"
+            if kind == "injuries" and sl in ("morning", "pregame", "evening"):
+                st.setdefault("injuries", {})[sl] = today.isoformat()
+                if sl == "pregame":
+                    st["injuries"]["pregameAt"] = t.strftime("%Y-%m-%dT%H:%M:%SZ")
+        if kind == "stats" and slot.startswith("day-"):
             st.setdefault("stats", {})["day"] = slot[4:]
         st.setdefault("lastRun", {})[kind] = t.strftime("%Y-%m-%dT%H:%M:%SZ")
         save_state(st)
@@ -154,6 +155,7 @@ def main():
         #  - morning (from 08:00 UTC): last night's stats, and injuries if there are games today
         #  - before EVERY tip-off: an injury pull 5-40 min before each distinct tip time,
         #    to catch game-time decisions (once per tip time)
+        #  - evening (20:00-21:30 UK) on game days
         last_tips = slate(today)
         tips = sorted({k for k, done in last_tips if not done})
         yday = today - timedelta(days=1)
@@ -174,6 +176,13 @@ def main():
                 else:
                     why.append(f"{k:%H:%M} UTC tip already covered at {last:%H:%M}")
                 break
+        # evening pull on game days: 20:00-21:30 UK, once (shares a pull with anything else due)
+        uk = t.astimezone(ZoneInfo("Europe/London"))
+        if tips and 20 * 60 <= uk.hour * 60 + uk.minute < 21 * 60 + 30 \
+                and st.get("injuries", {}).get("evening") != today.isoformat():
+            inj_due = True
+            slot = "evening" if slot == "none" else slot + ",evening"
+            why.append("evening injuries (20:00 UK)")
         nxt = [k for k in tips if k > t]
         print(" | ".join(why) or f"nothing due (next tip {nxt[0]:%H:%M} UTC)" if nxt or why else "nothing due")
         emit(stats=stats_due, day=f"day-{yday.isoformat()}", injuries=inj_due, slot=slot)
