@@ -49,7 +49,7 @@ for code in sorted(hub["teams"]):
     roster = get(f"https://www.basketball-reference.com/teams/{br}/{YEAR}.html")
     pos, idmap, miss = {}, {}, []
     for r in table(roster, "roster"):
-        m = re.search(r'data-stat="player"[^>]*>.*?<a href=['"]/players/\w/(\w+)\.html['"]>([^<]+)</a>', r, re.S)
+        m = re.search(r'data-stat="player"[^>]*>.*?<a href=["\x27]/players/\w/(\w+)\.html["\x27]>([^<]+)</a>', r, re.S)
         p = re.search(r'data-stat="pos"[^>]*>([^<]*)<', r)
         if not m or not p:
             continue
@@ -62,7 +62,7 @@ for code in sorted(hub["teams"]):
     lineups = []
     for r in table(starts, "starting_lineups_po0"):
         d = re.search(r'data-stat="date_game"[^>]*>(?:<a[^>]*>)?([0-9-]+|[A-Z][a-z]{2}[^<]*)<', r)
-        ids = re.findall(r'href=['"]/players/\w/(\w+)\.html['"]', r)
+        ids = re.findall(r'href=["\x27]/players/\w/(\w+)\.html["\x27]', r)
         if d and len(ids) >= 5:
             lineups.append([d.group(1), [idmap.get(x) for x in ids[:5]]])
     out["teams"][code] = {"pos": pos, "lineups": lineups[-10:]}
