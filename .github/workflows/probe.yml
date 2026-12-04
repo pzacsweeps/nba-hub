@@ -1,0 +1,13 @@
+name: Probe sources
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36"
+          for u in https://www.basketball-reference.com/teams/BOS/2027.html https://www.basketball-reference.com/teams/BOS/2027_start.html https://www.basketball-reference.com/international/euroleague/2027.html; do
+            curl -s -A "$UA" -o /tmp/p.html -w "%{http_code} %{size_download} $u\n" "$u"; sleep 4
+            grep -o 'data-stat="pos"[^<]*<' /tmp/p.html | head -5; grep -o '<table[^>]*id="[^"]*"' /tmp/p.html | head -12
+          done
+          curl -s "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/2/roster" | python3 -c "import json,sys;d=json.load(sys.stdin);print([(a['displayName'],a.get('position',{}).get('abbreviation')) for a in d['athletes']][:12])"
