@@ -4,17 +4,5 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - run: |
-          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36"
-          curl -s -A "$UA" https://www.basketball-reference.com/international/euroleague/2027.html -o /tmp/l.html
-          grep -o 'href="/international/teams/[^"]*2027[^"]*"' /tmp/l.html | sort -u | head -5
-          u=$(grep -o '/international/teams/[^"]*2027[^"]*' /tmp/l.html | head -1); sleep 4
-          curl -s -A "$UA" "https://www.basketball-reference.com$u" -o /tmp/t.html; echo "team page $u $(wc -c </tmp/t.html)"
-          grep -o '<table[^>]*id="[^"]*"' /tmp/t.html | head; grep -o 'data-stat="pos"[^<]*<' /tmp/t.html | head -5
-          sleep 4; curl -s -A "$UA" https://www.basketball-reference.com/teams/BOS/2027_start.html -o /tmp/s.html
-          python3 - << 'PY'
-          import re
-          s=open('/tmp/s.html').read(); i=s.index('id="starting_lineups_po0"'); t=s[i:i+6000]
-          rows=re.findall(r'<tr[^>]*>(.*?)</tr>',t,re.S)
-          for r in rows[1:4]: print(re.sub(r'<[^>]+>','|',r)[:400])
-          PY
+      - uses: actions/checkout@v4
+      - run: python3 scripts/probe.py
