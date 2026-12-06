@@ -1,5 +1,5 @@
 """Depth chart data from Basketball Reference: each player's listed position (PG/SG/SF/PF/C) from the
-team roster, and the starting five of each of the team's last 10 games from the starting-lineups page.
+team roster, his share of minutes at each position (play-by-play position estimates), and the starting five of each of the team's last 10 games from the starting-lineups page.
 Matched to the hub's ESPN player ids by name. Writes data/depth.json. 2 pages per team, one request
 every ~3.5 s to stay well inside Sports Reference's rate limit (under 20 a minute).
     python3 scripts/update_depth.py              (run from GitHub Actions)"""
@@ -58,6 +58,13 @@ for code in sorted(hub["teams"]):
             miss.append(m.group(2)); continue
         idmap[m.group(1)] = hid
         pos[hid] = p.group(1).strip()
+    # position estimates (share of minutes at PG/SG/SF/PF/C) from the play-by-play table on the same page
+    est = {}
+    for r in table(roster, "pbp_stats"):
+        m = re.search(r'href=["\x27]/players/\w/(\w+)\.html', r)
+        v = [re.search(rf'data-stat="pct_{k}"[^>]*csk="([0-9.]+)"', r) for k in range(1, 6)]
+        if m and all(v) and m.group(1) in idmap:
+            est[idmap[m.group(1)]] = [round(float(x.group(1)), 2) for x in v]
     starts = get(f"https://www.basketball-reference.com/teams/{br}/{YEAR}_start.html")
     lineups = []
     for r in table(starts, "starting_lineups_po0"):
@@ -65,8 +72,8 @@ for code in sorted(hub["teams"]):
         ids = re.findall(r'href=["\x27]/players/\w/(\w+)\.html["\x27]', r)
         if d and len(ids) >= 5:
             lineups.append([d.group(1), [idmap.get(x) for x in ids[:5]]])
-    out["teams"][code] = {"pos": pos, "lineups": lineups[-10:]}
-    print(f"{code}: {len(pos)} positions, {len(lineups)} lineups" + (f" | not matched: {', '.join(miss)}" if miss else ""))
+    out["teams"][code] = {"pos": pos, "est": est, "lineups": lineups[-10:]}
+    print(f"{code}: {len(pos)} positions, {len(est)} position splits, {len(lineups)} lineups" + (f" | not matched: {', '.join(miss)}" if miss else ""))
 if sum(len(t["pos"]) for t in out["teams"].values()) < 200:
     sys.exit("too little data, keeping the old file")
 json.dump(out, open(os.path.join(ROOT, "data", "depth.json"), "w"), separators=(",", ":"))
