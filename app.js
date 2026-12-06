@@ -204,14 +204,18 @@
 
   // ---------- DEPTH CHART (ESPN style) ----------
   // Positions (PG/SG/SF/PF/C) and starting lineups come from Basketball Reference (data/depth.json).
-  // Starters = healthy players with the highest start rate (starts per game played) over the last 10 games. Starters go into the slots that best fit their listed
-  // positions; everyone else sits in his own position's row, most minutes first.
+  // Starters = healthy players with the highest start rate (starts per game played) over the last 10 games.
+  // They go into the slots where they actually play most (position estimates); every row then lists anyone who plays
+  // 20%+ of his minutes there, so a player can appear at more than one position.
   const DC_SLOTS = ['PG', 'SG', 'SF', 'PF', 'C'];
   const PIDX = { PG: 0, SG: 1, SF: 2, PF: 3, C: 4, G: 0.5, F: 2.5, 'G-F': 1.5, 'F-G': 1.5, 'F-C': 3.5, 'C-F': 3.5 };
   const posScore = p => p.pos === 'G' ? 2 - Math.min(1, (p.ast || 0) / 6) : p.pos === 'F' ? 3 + Math.min(1, (p.reb || 0) / 8) : 5;   // fallback only
   function depthChart(team) {
     const dep = DEP && DEP.teams && DEP.teams[team];
     const pIdx = p => { const q = dep && dep.pos[p.id]; return q in PIDX ? PIDX[q] : posScore(p) - 1; };
+    // share of his minutes at PG/SG/SF/PF/C (Basketball Reference position estimates); else his listed position
+    const est = p => { const e = dep && dep.est && dep.est[p.id]; if (e && e.some(x => x > 0)) return e;
+      const i = Math.max(0, Math.min(4, Math.round(pIdx(p)))); return DC_SLOTS.map((_, k) => k === i ? 1 : 0); };
     const F = Object.fromEntries(D.logFields.map((f, i) => [f, i]));
     const rows = D.log.filter(r => r[F.team] === team);
     const games = [...new Set(rows.map(r => r[F.game] + '|' + r[F.utc]))].sort((x, y) => x.split('|')[1].localeCompare(y.split('|')[1])).map(x => x.split('|')[0]);
@@ -233,17 +237,22 @@
     // starters into slots: the assignment closest to their listed positions (all 120 orders checked)
     const perms = a => a.length <= 1 ? [a] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map(r => [x, ...r]));
     let best = five, bc = 1e9;
-    perms(five).forEach(o => { const c = o.reduce((t, p, i) => t + Math.abs(pIdx(p) - i), 0); if (c < bc) { bc = c; best = o; } });
-    const grid = DC_SLOTS.map(() => []);
-    best.forEach((p, i) => grid[i].push(p));
-    ps.filter(p => !five.includes(p)).sort((x, y) => y.min - x.min).forEach(p => grid[Math.max(0, Math.min(4, Math.round(pIdx(p))))].push(p));
+    // starters into slots: the order that matches where they actually play most (all 120 orders checked)
+    const listed = (p, i) => dep && dep.pos[p.id] === DC_SLOTS[i] ? 0.3 : 0;   // a nudge towards his listed position
+    perms(five).forEach(o => { const c = o.reduce((t, p, i) => t - est(p)[i] - listed(p, i) + 0.01 * Math.abs(pIdx(p) - i), 0); if (c < bc) { bc = c; best = o; } });
+    // every row: its starter, then anyone who plays 20%+ of his minutes there (so a player can appear in more
+    // than one row), most minutes at that position first; players listed Out go to the end
+    const HERE = 0.2;
+    const grid = DC_SLOTS.map((_, i) => [best[i], ...ps.filter(p => p !== best[i] && est(p)[i] >= HERE)
+      .sort((x, y) => (out(x.id) - out(y.id)) || y.min * est(y)[i] - x.min * est(x)[i])].filter(Boolean));
     const depth = Math.min(5, Math.max(3, ...grid.map(g => g.length)));
     const cell = (p, i) => { if (!p) return '<td class="dc-e">–</td>'; const ij = INJP[p.id];
       const pill = ij && ij.status !== 'Ready' ? ` <span class="st-pill st-${esc(ij.status)}" title="${esc(ij.reason || '')}">${esc(ij.status === 'Day-To-Day' ? 'DTD' : ij.status)}</span>` : '';
       const lp = dep && dep.pos[p.id] && dep.pos[p.id] !== DC_SLOTS[i] ? ` <span class="dc-lp">${esc(dep.pos[p.id])}</span>` : '';
-      return `<td><span class="pn" data-id="${esc(p.id)}">${esc(p.name)}</span>${lp}${pill}<i>${n1(p.min)} min</i></td>`; };
+      const sh = dep && dep.est && dep.est[p.id] ? ` · ${Math.round(est(p)[i] * 100)}% here` : '';
+      return `<td><span class="pn" data-id="${esc(p.id)}">${esc(p.name)}</span>${lp}${pill}<i>${n1(p.min)} min${sh}</i></td>`; };
     const hdr = ['Starter', '2nd', '3rd', '4th', '5th'].slice(0, depth);
-    return `<h2 class="h2">${crest(team)}${esc(short(team))} depth chart <small>minutes per game${dep ? ' · positions & lineups: Basketball Reference' : ''}</small></h2>
+    return `<h2 class="h2">${crest(team)}${esc(short(team))} depth chart <small>minutes per game · % of his minutes at that position${dep ? ' · Basketball Reference' : ''}</small></h2>
       <div class="tablewrap" style="border:0;background:none"><table class="dc"><thead><tr><th class="t">Pos</th>${hdr.map(h => `<th class="t">${h}</th>`).join('')}</tr></thead>
       <tbody>${grid.map((g, i) => `<tr><th class="t">${DC_SLOTS[i]}</th>${hdr.map((_, k) => cell(g[k], i)).join('')}</tr>`).join('')}</tbody></table></div>`;
   }
