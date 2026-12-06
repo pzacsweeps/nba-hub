@@ -39,7 +39,7 @@ GAME_MIN = 48
 # Player row layout in raw.json (same as the EuroLeague hub; "pir" holds +/-)
 P_FIELDS = ["id", "name", "pos", "sec", "pts", "reb", "ast", "fg3m", "fg3a",
             "start", "oreb", "dreb", "stl", "blk", "tov", "fgm", "fga",
-            "ftm", "fta", "pir"]
+            "ftm", "fta", "pir", "pf"]
 # Team total row layout
 T_FIELDS = ["pts", "reb", "oreb", "dreb", "ast", "stl", "blk", "tov", "fgm",
             "fga", "fg3m", "fg3a", "ftm", "fta", "pf", "sec"]
@@ -111,7 +111,7 @@ def compact_box(summary, team_ids):
                    v(stats, tp3, 0), v(stats, tp3, 1), 1 if a.get("starter") else 0,
                    v(stats, "offensiveRebounds"), v(stats, "defensiveRebounds"), v(stats, "steals"),
                    v(stats, "blocks"), v(stats, "turnovers"), v(stats, fg, 0), v(stats, fg, 1),
-                   v(stats, ft, 0), v(stats, ft, 1), v(stats, "plusMinus")]
+                   v(stats, ft, 0), v(stats, ft, 1), v(stats, "plusMinus"), v(stats, "fouls")]
             players.append(row)
             T = dict(pts=4, reb=5, oreb=10, dreb=11, ast=6, stl=12, blk=13, tov=14, fgm=15, fga=16,
                      fg3m=7, fg3a=8, ftm=17, fta=18)
@@ -169,7 +169,9 @@ def fetch():
         g["round"] = dn[g["day"]]
     raw["games"] = sorted(seen.values(), key=lambda g: g["utc"])
 
-    todo = [g for g in raw["games"] if g["played"] and str(g["code"]) not in raw["box"]]
+    # (re)fetch boxes not stored yet, or stored before a field was added to the player rows
+    box_ok = lambda b: all(len(row) == len(P_FIELDS) for side in ("home", "away") for row in b[side]["players"])
+    todo = [g for g in raw["games"] if g["played"] and (str(g["code"]) not in raw["box"] or not box_ok(raw["box"][str(g["code"])]))]
     print(f"{len(raw['games'])} games in schedule, {sum(g['played'] for g in raw['games'])} played, {len(todo)} new box scores to fetch")
     for i, g in enumerate(todo):
         s = get(f"/summary?event={g['code']}")
@@ -236,7 +238,7 @@ def build(raw):
                             round(row[P["sec"]] / 60, 1), row[P["pts"]], row[P["reb"]], row[P["ast"]],
                             row[P["fg3m"]], row[P["fg3a"]], row[P["start"]], row[P["stl"]],
                             row[P["blk"]], row[P["tov"]], row[P["pir"]],
-                            row[P["fgm"]], row[P["fga"]], row[P["ftm"]], row[P["fta"]]])
+                            row[P["fgm"]], row[P["fga"]], row[P["ftm"]], row[P["fta"]], row[P["pf"]]])
 
     # ---- team season stats ----
     teams = {}
@@ -329,7 +331,7 @@ def build(raw):
         "players": plist,
         "logFields": ["round", "game", "utc", "team", "opp", "ha", "res", "id", "name", "pos", "min",
                       "pts", "reb", "ast", "fg3m", "fg3a", "start", "stl", "blk", "tov", "pir",
-                      "fgm", "fga", "ftm", "fta"],
+                      "fgm", "fga", "ftm", "fta", "pf"],
         "log": log,
     }
     with open(OUT, "w") as f:
