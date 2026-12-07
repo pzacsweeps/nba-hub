@@ -2,11 +2,11 @@
  "injuries": {
   "evening": "2026-12-07",
   "morning": "2026-12-07",
-  "pregame": "2026-12-06",
-  "pregameAt": "2026-12-07T01:30:48Z"
+  "pregame": "2026-12-07",
+  "pregameAt": "2026-12-07T23:30:48Z"
  },
  "lastRun": {
-  "injuries": "2026-12-07T20:00:55Z",
+  "injuries": "2026-12-07T23:30:48Z",
   "stats": "2026-12-07T08:01:04Z"
  },
  "stats": {
