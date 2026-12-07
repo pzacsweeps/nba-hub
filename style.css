@@ -457,3 +457,7 @@ body.bx-open{overflow:hidden}
 .bx-tbl td.up{color:#4cd98a}.bx-tbl td.dn{color:#ff6b7c}
 .bx-foot{display:flex;justify-content:flex-end;margin-top:14px}
 @media (max-width:640px){.bx{padding:16px 10px}.bx-head{margin:4px 0 6px;gap:8px}.bx-side{font-size:15px;gap:6px}.bx-side img{width:32px;height:32px}.bx-score{font-size:28px;gap:8px}.bx-back{padding:10px 6px}}
+
+/* box score footer button: readable on the dark panel */
+.bx-foot .btn{background:var(--org);color:#fff;border:0;border-radius:9px;padding:10px 16px;font:600 14px Inter,sans-serif;cursor:pointer}
+.bx-foot .btn:hover{filter:brightness(1.1)}
