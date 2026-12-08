@@ -121,6 +121,15 @@ def compact_box(summary, team_ids):
             tot[T_FIELDS.index("sec")] += row[3]
         tot[T_FIELDS.index("sec")] = round(tot[T_FIELDS.index("sec")] / 5)  # game length
         out[side] = {"players": players, "total": tot}
+    # points per quarter (+ overtimes) from the header's line scores
+    q = {}
+    for c in summary.get("header", {}).get("competitions", [{}])[0].get("competitors", []):
+        side = team_ids.get(c.get("id") or c.get("team", {}).get("id"))
+        ls = [num(x.get("displayValue", x.get("value", 0))) for x in c.get("linescores", [])]
+        if side and ls:
+            q[side] = ls
+    if len(q) == 2:
+        out["q"] = q
     return out
 
 
@@ -170,7 +179,7 @@ def fetch():
     raw["games"] = sorted(seen.values(), key=lambda g: g["utc"])
 
     # (re)fetch boxes not stored yet, or stored before a field was added to the player rows
-    box_ok = lambda b: all(len(row) == len(P_FIELDS) for side in ("home", "away") for row in b[side]["players"])
+    box_ok = lambda b: "q" in b and all(len(row) == len(P_FIELDS) for side in ("home", "away") for row in b[side]["players"])
     todo = [g for g in raw["games"] if g["played"] and (str(g["code"]) not in raw["box"] or not box_ok(raw["box"][str(g["code"])]))]
     print(f"{len(raw['games'])} games in schedule, {sum(g['played'] for g in raw['games'])} played, {len(todo)} new box scores to fetch")
     for i, g in enumerate(todo):
@@ -182,6 +191,10 @@ def fetch():
             print(f"  {i + 1}/{len(todo)}")
         time.sleep(0.2)
 
+    for g in raw["games"]:                      # quarter scores on the game itself, for the box score header
+        b = raw["box"].get(str(g["code"]))
+        if b and "q" in b:
+            g["q"] = b["q"]
     raw["fetched"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     with open(RAW, "w") as f:
         json.dump(raw, f, separators=(",", ":"))
