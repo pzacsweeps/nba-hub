@@ -7,9 +7,9 @@
 <meta name="description" content="NBA schedule, team matchups, defence vs position, injuries and every player's game log.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="propkit.css?v=202612212229">
-<link rel="stylesheet" href="style.css?v=202612212229">
-<link rel="stylesheet" href="theme.css?v=202612212229">
+<link rel="stylesheet" href="propkit.css?v=202612212236">
+<link rel="stylesheet" href="style.css?v=202612212236">
+<link rel="stylesheet" href="theme.css?v=202612212236">
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <link rel="preload" href="assets/wordmark.woff2" as="font" type="font/woff2" crossorigin>
 </head>
@@ -57,9 +57,9 @@
 
   <!-- STANDINGS -->
   <section id="tab-standings" class="panel">
-    <div class="st-head">
-      <div><h2 class="h2">Standings</h2><p class="st-sub" id="stSub"></p></div>
-      <div class="seg" id="stConf" role="group" aria-label="Conference">
+    <div class="st-top">
+      <div class="st-title"><span class="st-season" id="stSeason">Regular season</span><h2>Standings</h2><p class="st-sub" id="stSub" hidden></p></div>
+      <div class="seg st-tabs" id="stConf" role="group" aria-label="Conference">
         <button data-c="E" class="on">East</button><button data-c="W">West</button><button data-c="L">League</button>
       </div>
     </div>
@@ -211,7 +211,7 @@
     <span class="unoff">Unofficial fan site, not affiliated with the NBA or ESPN.</span>
   </div>
 </footer>
-<script src="propkit.js?v=202612212229"></script>
-<script src="app.js?v=202612212229"></script>
+<script src="propkit.js?v=202612212236"></script>
+<script src="app.js?v=202612212236"></script>
 </body>
 </html>

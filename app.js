@@ -385,6 +385,7 @@
           <td class="hide-s">${per(r.pf)}</td><td class="hide-s">${per(r.pa)}</td><td class="${df > 0 ? 'sp' : df < 0 ? 'sn' : ''}">${df > 0 ? '+' : ''}${nba ? df.toFixed(1) : df}</td>
           <td class="hide-s">${r.hw}-${r.hl}</td><td class="hide-s">${r.aw}-${r.al}</td><td class="t hide-s last">${tags(r)}</td><td class="${r.strk[0] === 'W' ? 'sp' : r.strk[0] === 'L' ? 'sn' : ''}">${r.strk}</td></tr>`; }).join('') + '</tbody>';
     const played = D.games.filter(g => g.played && (g.phase || 'RS') === 'RS').length;
+    { const ss = $('#stSeason'); if (ss) ss.textContent = `${D.season} regular season`; }
     $('#stSub').textContent = `Regular season · ${played} games played · ${conf === 'L' ? 'whole league' : conf === 'E' ? 'Eastern Conference' : 'Western Conference'}`;
     document.querySelector('.st-legend').style.display = zones ? '' : 'none';
   }
