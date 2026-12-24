@@ -14,3 +14,6 @@ Schedule, team matchups, defence vs position, injuries and every player's game l
 - **Update NBA data** (`update-data.yml`): manual full refresh of schedule and stats.
 
 Game days are US Eastern dates (`scripts/auto.py`). After changing `style.css` or `app.js`, run `scripts/bump_version.sh` so browsers fetch the new files.
+
+## Closing lines
+Past meetings judge every game by its own closing spread and total. Sources: kyleskom/NBA-Machine-Learning-Sports-Betting (2007-08 to Jan 2026), gaps from TK-Problem/Interesting_Sport_Stats (OddsPortal), then ESPN (`scripts/update_lines.py`, also run with the daily stats). No lines before 2007-08.
