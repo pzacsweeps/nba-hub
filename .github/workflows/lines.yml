@@ -1,0 +1,23 @@
+name: Closing lines (fill gaps)
+# By hand: looks up missing closing spreads and totals of finished seasons on ESPN.
+on:
+  workflow_dispatch:
+    inputs:
+      from: { description: "First season (end year)", default: "2024" }
+      to: { description: "Last season (end year)", default: "2026" }
+permissions:
+  contents: write
+concurrency:
+  group: hub-data
+  cancel-in-progress: false
+jobs:
+  lines:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: python3 scripts/update_lines.py "${{ inputs.from }}" "${{ inputs.to }}"
+      - run: |
+          git config user.name "nba-hub-bot"; git config user.email "actions@users.noreply.github.com"
+          git add data && git commit -m "Closing lines" && (git pull --rebase -q; git push) || echo "no change"

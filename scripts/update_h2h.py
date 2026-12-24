@@ -76,3 +76,5 @@ for code in set(CODE.values()):
                "fields": ["date", "season", "phase", "home", "away", "hs", "as", "neutral"], "games": mine},
               open(os.path.join(ROOT, "data", "h2h", f"{code}.json"), "w"), separators=(",", ":"))
 print(f"{len(rows)} games; per team ~{len(rows)*2//max(1,len(set(CODE.values())))}")
+import lines          # closing lines go back in as two extra columns
+lines.fold(); lines.put()
