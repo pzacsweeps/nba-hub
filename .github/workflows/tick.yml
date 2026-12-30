@@ -4,6 +4,7 @@ name: Tick
 # reliable than GitHub's own schedule. scripts/auto.py tick decides what is due:
 # morning stats and injuries, and an injury pull before every tip-off.
 on:
+  schedule: [{cron: "8,23,38,53 * * * *"}]      # reserve, for when cron-job.org stops
   workflow_dispatch: {}
 
 permissions:
